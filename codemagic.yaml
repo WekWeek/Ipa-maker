@@ -5,21 +5,44 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       xcode: latest
-      vars:
-        XCODE_PROJECT: "MZPlayer.xcodeproj"
-        XCODE_SCHEME: "MZPlayer"
     scripts:
+      - name: Unzip and locate project.yml
+        script: |
+          # Unzip any zip file in the repo root (if present)
+          for z in *.zip; do
+            [ -f "$z" ] && echo "Unzipping $z..." && unzip -o "$z"
+          done
+
+          # Show layout and find where project.yml actually is
+          echo "--- Repo layout ---"
+          ls -la
+          echo "--- Finding project.yml ---"
+          find . -maxdepth 4 -name "project.yml" -print
+
+          # Write the directory containing project.yml to an env file for later steps
+          SPEC_PATH=$(find . -maxdepth 4 -name "project.yml" | head -n 1)
+          if [ -z "$SPEC_PATH" ]; then
+            echo "ERROR: project.yml not found anywhere in repo"
+            exit 1
+          fi
+          SPEC_DIR=$(dirname "$SPEC_PATH")
+          echo "Found project.yml at: $SPEC_PATH"
+          echo "SPEC_DIR=$SPEC_DIR" >> "$CM_ENV"
+
       - name: Install XcodeGen
         script: brew install xcodegen
+
       - name: Generate Xcode project
         script: |
-          cd ios
+          cd "$SPEC_DIR"
           xcodegen generate
+          ls -la
+
       - name: Build unsigned IPA
         script: |
-          cd ios
-          xcodebuild -project "$XCODE_PROJECT" \
-            -scheme "$XCODE_SCHEME" \
+          cd "$SPEC_DIR"
+          xcodebuild -project MZPlayer.xcodeproj \
+            -scheme MZPlayer \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
@@ -27,8 +50,12 @@ workflows:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build
+
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/MZPlayer.app Payload/
           zip -qr MZPlayer-unsigned.ipa Payload
+          ls -lh MZPlayer-unsigned.ipa
+
     artifacts:
-      - ios/MZPlayer-unsigned.ipa
+      - $SPEC_DIR/MZPlayer-unsigned.ipa
+      - $SPEC_DIR/build/Build/Products/Release-iphoneos/*.app
