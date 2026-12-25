@@ -6,25 +6,28 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Unzip and locate project.yml
+      - name: Unzip MZPlayer from uploads and locate project.yml
         script: |
-          # Unzip any zip file in the repo root (if present)
-          for z in *.zip; do
-            [ -f "$z" ] && echo "Unzipping $z..." && unzip -o "$z"
+          echo "--- uploads folder ---"
+          ls -la uploads
+
+          # Only unzip ZIPs inside uploads/
+          for z in uploads/*.zip; do
+            if [ -f "$z" ]; then
+              echo "Unzipping $z..."
+              unzip -o "$z" -d uploads/
+            fi
           done
 
-          # Show layout and find where project.yml actually is
-          echo "--- Repo layout ---"
-          ls -la
           echo "--- Finding project.yml ---"
-          find . -maxdepth 4 -name "project.yml" -print
-
-          # Write the directory containing project.yml to an env file for later steps
-          SPEC_PATH=$(find . -maxdepth 4 -name "project.yml" | head -n 1)
+          SPEC_PATH=$(find uploads -maxdepth 6 -name "project.yml" | head -n 1)
           if [ -z "$SPEC_PATH" ]; then
-            echo "ERROR: project.yml not found anywhere in repo"
+            echo "ERROR: project.yml not found inside uploads/"
+            echo "--- Files in uploads (depth 4) ---"
+            find uploads -maxdepth 4 -type f
             exit 1
           fi
+
           SPEC_DIR=$(dirname "$SPEC_PATH")
           echo "Found project.yml at: $SPEC_PATH"
           echo "SPEC_DIR=$SPEC_DIR" >> "$CM_ENV"
@@ -58,4 +61,3 @@ workflows:
 
     artifacts:
       - $SPEC_DIR/MZPlayer-unsigned.ipa
-      - $SPEC_DIR/build/Build/Products/Release-iphoneos/*.app
