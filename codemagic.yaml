@@ -1,0 +1,34 @@
+workflows:
+  ios-unsigned:
+    name: MZPlayer Unsigned IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "MZPlayer.xcodeproj"
+        XCODE_SCHEME: "MZPlayer"
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          cd ios
+          xcodegen generate
+      - name: Build unsigned IPA
+        script: |
+          cd ios
+          xcodebuild -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/MZPlayer.app Payload/
+          zip -qr MZPlayer-unsigned.ipa Payload
+    artifacts:
+      - ios/MZPlayer-unsigned.ipa
